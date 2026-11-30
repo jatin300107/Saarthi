@@ -1,0 +1,479 @@
+
+
+AI-ASSISTED GOVERNMENT
+KNOWLEDGE PLATFORM
+SAARTHI
+
+MINI PROJECT REPORT
+Submitted in partial fulfilment of the requirements for the
+B.Tech in Computer Science and Engineering
+
+Submitted by
+Harshita (143)
+Jatin (153)
+Jatin Tyagi (154)
+
+Department of Computer Science and Engineering
+Indraprastha Engineering College (IPEC), Ghaziabad
+
+Academic Session: 2026–2027
+
+Revised report draft reflecting the current SAARTHI implementation. Implementation and testing claims are limited to features and checks confirmed by the project team; add final screenshots and verify institutional formatting before submission.
+ 
+ABSTRACT
+SAARTHI (AI-Assisted Government Knowledge Platform) is a web application designed to make government-scheme information easier to organize, review and understand. Official scheme information is often distributed across government websites and PDF guidelines, and citizens may find it difficult to interpret eligibility conditions, benefits, required documents and application links. SAARTHI combines AI-assisted document processing with a human-review workflow and a deterministic eligibility engine so that extracted information can be checked before it is used in citizen-facing guidance.
+The implemented application includes a citizen-facing scheme discovery experience, an organization-facing workflow for ingesting and reviewing scheme documents, AI-assisted explanations, a rule-based eligibility evaluation flow, role-based access control for protected API operations, and audit/version-related records. PDF ingestion and the role-based authorization flows have been manually exercised by the project team. The application uses a React and TypeScript frontend, a Node.js/Express and TypeScript backend, Google Gemini through the server-side @google/genai SDK, and file-backed JSON persistence for scheme data and related records. This report describes the current prototype and distinguishes verified checks from functionality that still needs broader evaluation.
+The current implementation differs from the initial proposal: it uses Node.js/Express rather than Python/FastAPI and file-backed JSON persistence rather than PostgreSQL/Supabase. The application is a project prototype, not an official government service. Scheme information and AI-generated extraction or explanations must be checked against current official sources; eligibility results are guidance and should not be represented as a binding government decision.
+Keywords: government schemes, document ingestion, Gemini API, structured extraction, human review, role-based access control, eligibility rules, audit trail, version history.
+TABLE OF CONTENTS
+Section	Page (indicative)
+Abstract	i
+List of Tables	ii
+List of Figures	iii
+List of Symbols and Abbreviations	iv
+1. Introduction	1
+2. Literature Review	4
+3. Proposed System	6
+4. Software Requirement Analysis	8
+5. System Analysis & Design	11
+6. Implementation / Core Module	16
+7. Results / Outputs & Testing	20
+8. Conclusions / Recommendations	22
+9. References	23
+10. Plagiarism	24
+11. Research Paper Publication	24
+12. Appendices	25
+
+Note: Page numbers are indicative and may change after final editing, institutional formatting and insertion of actual screenshots.
+LIST OF TABLES
+•	Table 1.1 Technical specification
+•	Table 4.1 Functional requirements
+•	Table 4.2 Non-functional requirements
+•	Table 4.3 Major modules
+•	Table 5.1 Logical data entities
+•	Table 6.1 Current logical persistence records
+•	Table 7.1 Test cases and observed status
+LIST OF FIGURES
+•	Figure 3.1 Proposed end-to-end workflow
+•	Figure 4.1 High-level use-case diagram
+•	Figure 5.1 Simplified sequence diagram
+•	Figure 5.2 Document-ingestion activity diagram
+LIST OF SYMBOLS AND ABBREVIATIONS
+Abbreviation	Meaning
+AI	Artificial Intelligence
+API	Application Programming Interface
+CRUD	Create, Read, Update, Delete
+DFD	Data Flow Diagram
+ER	Entity–Relationship
+LLM	Large Language Model
+OCR	Optical Character Recognition
+PDF	Portable Document Format
+RBAC	Role-Based Access Control
+UI	User Interface
+URL	Uniform Resource Locator
+JSON	JavaScript Object Notation
+
+ 
+CHAPTER 1 — INTRODUCTION
+1.1 Problem Definition
+Government schemes are described through official websites, guidelines, PDFs, circulars and notifications. Their eligibility conditions and required documents may be lengthy or expressed in administrative language. Citizens can struggle to compare schemes and determine which information applies to their circumstances. SAARTHI addresses this problem by organizing scheme information into a searchable interface and providing eligibility-oriented guidance.
+Generative AI can simplify administrative language, but an answer generated without source checks may be incomplete or inaccurate. A public-benefit guidance tool therefore needs a review process, explicit eligibility evaluation, role-based access control and traceable scheme records. SAARTHI combines AI-assisted document processing with human review and a deterministic eligibility engine to reduce reliance on unconstrained model answers.
+1.2 Background About the Project Idea
+SAARTHI is implemented as an organization-managed web application. Administrators and reviewers work with scheme documents and structured information, while citizens discover schemes and receive explanations. AI assists with document understanding and natural-language explanations; the eligibility outcome is based on explicit application logic rather than allowing the language model alone to decide eligibility.
+1.3 Objectives of the System
+•	Provide a citizen-facing interface for discovering government schemes.
+•	Support ingestion of official scheme documents, including PDF input, and extract information for review.
+•	Use Gemini to assist with structured extraction and explanations while keeping the output reviewable.
+•	Provide administrator/reviewer workflows for inspecting and managing scheme information.
+•	Maintain scheme records and supporting audit/version information using the project’s current file-backed persistence.
+•	Evaluate eligibility using deterministic criteria and present the outcome with understandable reasons.
+•	Help users find scheme benefits, required documents and official source/application links where available.
+•	Protect privileged API operations through server-side authentication and role-based authorization.
+1.4 Feasibility Study, Need and Significance
+Technical feasibility
+The implemented stack uses React 19, TypeScript, Tailwind CSS v4 and Lucide icons on the frontend; Node.js, Express and TypeScript on the backend; Google Gemini via the @google/genai SDK for AI-assisted functions; and JSON files for prototype persistence. This stack supports a demonstration application without requiring a separate relational database service. Its main constraints are file-based persistence under concurrent writes, dependency on external AI availability and quotas, and the need for further operational hardening before production use.
+Operational feasibility
+The application separates citizen-facing features from administrative and reviewer workflows. Role-based authorization is enforced at the API layer, and the project team has manually tested the relevant authorization flows. The prototype still requires broader usability evaluation with representative users and a careful review of the accessibility and accuracy of all citizen-facing content.
+Economic feasibility
+Using a file-backed store can reduce infrastructure setup for a prototype. Operating costs may still arise from Gemini API usage, hosting, document storage, monitoring and any future managed database. Actual costs depend on request volume and provider pricing and have not been quantified in this report.
+Need and significance
+The project aims to reduce the effort needed to find and interpret scheme information and to make scheme administration more traceable through review and audit/version-related records. SAARTHI is not itself a government department and must not be presented as issuing official eligibility decisions.
+1.5 Novelty of Project
+The project’s distinguishing approach is the combination of AI-assisted document ingestion, human review, scheme discovery, deterministic eligibility evaluation, role-based API authorization and traceability through audit/version-related records. The value of this combination is demonstrated as a working prototype; claims about improved accuracy, scale or real-world impact would require a larger, measured evaluation.
+1.6 Technical Specification
+The application can be developed and run on a modern laptop capable of running a Node.js development server and a browser. The software stack includes React 19, TypeScript, Tailwind CSS v4, Node.js, Express, the @google/genai SDK and a Gemini API credential configured on the server. Scheme and related application records are persisted in JSON files under the project data directory. Exact production hosting requirements depend on deployment configuration and expected traffic.
+Category	Current specification
+Development hardware	Laptop/desktop capable of running Node.js, a browser and a code editor; exact minimum not measured
+Frontend	React 19, TypeScript, Tailwind CSS v4, Lucide icons
+Backend	Node.js, Express, TypeScript
+AI layer	Google Gemini through the server-side @google/genai SDK
+Persistence	File-backed JSON records under the project data directory
+Document processing	PDF ingestion and AI-assisted extraction; scanned-PDF OCR coverage requires separate verification
+Security	Server-side role-based access control and API authorization; team reports manual testing
+Deployment	Deployment configuration not verified in this report
+Testing	Manual PDF-ingestion check and manual RBAC/API authorization checks reported by the team
+
+ 
+CHAPTER 2 — LITERATURE REVIEW
+CHAPTER 2 — LITERATURE REVIEW
+2.1 Existing Systems and Related Research
+2.1.1 Government Scheme Information Portals — myScheme
+The Government of India's myScheme portal is a national platform designed to help citizens discover government schemes for which they may be eligible. It provides scheme-related information, including eligibility criteria, benefits and application procedures, helping users navigate the range of welfare programmes offered by different government departments.
+Although myScheme provides a centralized scheme-discovery experience, understanding detailed eligibility conditions and interpreting lengthy official guidelines may still require additional effort from users. This creates an opportunity for complementary tools that assist with document understanding, structured information extraction and personalized explanations.
+SAARTHI addresses this opportunity by combining scheme discovery with AI-assisted processing of official PDF guidelines, a review workflow for extracted information and rule-based eligibility evaluation. Rather than replacing myScheme or serving as an official government portal, SAARTHI is a prototype that aims to make scheme information easier to interpret while keeping eligibility guidance separate from an official government decision.
+ 2.1.2 Document Understanding and Information Extraction
+Abdallah et al. (2024) reviewed research on form understanding in scanned documents, examining methods for identifying and extracting information from documents with different layouts and visual structures [10]. Their review highlights the challenges associated with extracting information from noisy scans, complex layouts and documents containing both textual and visual elements. These challenges are relevant to government scheme guidelines, which may contain tables, eligibility conditions, benefit amounts and supporting documentation requirements.
+SAARTHI applies document-processing techniques to government scheme PDFs and uses AI-assisted extraction to organize relevant information into reviewable records. The quality of extracted information remains important because errors in a condition, amount or required document can affect the guidance presented to citizens.
+2.1.3 Large Language Models for Structured Information Extraction
+Dagdelen et al. (2024) investigated the use of large language models for extracting structured scientific knowledge from text. Their work demonstrated how language models can transform unstructured passages into structured records, including JSON-based representations, for subsequent use by other systems [11]. The study also explored human-in-the-loop annotation, in which people correct model-generated suggestions rather than producing every annotation from scratch.
+This approach is relevant to SAARTHI because the platform uses Gemini to assist with extracting scheme information from official documents. Instead of treating the generated output as authoritative, the application provides an organization-side workflow in which extracted information can be inspected. This separates automated extraction from the process of reviewing scheme information before it is relied upon.
+2.1.4 Artificial Intelligence in Public-Benefit Administration
+Verhagen (2024), in an OECD working paper, examined the opportunities and risks of using artificial intelligence to manage minimum-income benefits and unemployment assistance [12]. The study considered uses ranging from providing information to individuals to supporting eligibility-related processes. It also discussed risks such as biased assessments and the possibility of increasing existing inequalities.
+These findings are relevant to systems that help citizens understand government benefits. Information retrieval and explanation can improve access to scheme information, but eligibility guidance must be handled carefully because incorrect or misleading results can affect users' understanding of their entitlements. SAARTHI addresses this concern by separating Gemini-assisted explanations from its rule-based eligibility evaluation. The resulting guidance is intended to help users understand scheme conditions rather than replace an official government decision.
+2.1.5 Rule-Based Eligibility Evaluation and Human Review
+Rule-based decision systems evaluate inputs against explicitly defined conditions. Compared with allowing a language model to generate an unconstrained eligibility decision, a rule-based approach can produce repeatable outcomes for the same inputs, provided that the encoded rules and input data remain unchanged. Such systems can also distinguish between a condition that is not satisfied and a case in which required information is missing.
+Human review is particularly important when the underlying rules are extracted from documents. A model may misinterpret a condition, omit an exception or produce an incorrect value. Combining AI-assisted extraction with review and explicit eligibility logic therefore provides a practical architecture for a scheme-information platform. In SAARTHI, AI supports document processing and explanations, while the eligibility outcome is determined by the application's explicit criteria.
+2.2 Summary of the Literature Review
+The reviewed work covers three closely related areas: document understanding, structured information extraction using large language models, and the use of AI in public-benefit administration. Together, these areas indicate the importance of extracting information into structured formats, validating the extracted content and exercising care when AI is used in contexts involving eligibility for public benefits.
+SAARTHI brings these ideas together in a web-based prototype that supports scheme discovery, PDF ingestion, AI-assisted extraction, organization-side review, role-based API authorization and rule-based eligibility evaluation. Its focus is on connecting document processing with a reviewable scheme-information workflow rather than relying solely on free-form responses generated by a language model.
+2.3 Research Gap
+The reviewed sources discuss document extraction, language-model-assisted structuring and the opportunities and risks of AI in benefit administration. SAARTHI applies these concepts to a prototype focused on government scheme information by combining document ingestion, review workflows, citizen-facing discovery and explicit eligibility evaluation within one application.
+The present project demonstrates this integrated workflow, including successful ingestion of an official PM-KISAN operational-guidelines PDF and manual testing of role-based API authorization. These functional checks do not establish comprehensive extraction accuracy or eligibility correctness across all schemes. Further evaluation using multiple official documents and representative eligibility cases would be required to assess those aspects systematically.
+ 2.2 Summary and Research Gap
+SAARTHI brings these approaches together in a prototype: scheme discovery, AI-assisted document ingestion and explanation, human review, role-based API access, and deterministic eligibility evaluation. The practical challenge is ensuring that extracted details remain faithful to current official sources and that updates do not bypass review. Future evaluation should measure extraction accuracy, eligibility correctness, usability and reliability on a labelled set of official documents and representative profiles.
+For a stronger academic literature review, search IEEE Xplore, ACM Digital Library, SpringerLink and Google Scholar for verified work on document information extraction, human-in-the-loop AI, explainable rule systems and digital public services. Do not cite a paper unless its title, authors, publication venue, year and relevant findings have been checked.
+ 
+CHAPTER 3 — PROPOSED SYSTEM
+SAARTHI is implemented as a web application with three connected functional areas: scheme knowledge ingestion and review, organization-side management, and citizen-facing scheme discovery and guidance.
+Layer 1 — Knowledge Creation
+An administrator or reviewer can provide a scheme PDF through the application. The backend processes the document and uses Gemini-assisted extraction to produce information that can be inspected and reviewed. The team has successfully exercised PDF ingestion with an official PM-KISAN operational-guidelines document. A successful ingestion test demonstrates the basic workflow, but does not by itself prove that every extracted field is correct or that scanned PDFs and all document layouts are handled reliably.
+Layer 2 — Organization Intelligence
+Scheme records are maintained by the application’s file-backed persistence layer, with audit/version-related data supporting traceability. The eligibility flow evaluates user-provided attributes against explicit criteria and returns a result category such as Eligible, Ineligible or Needs Information. This separation is intended to keep the rule outcome predictable and distinguish missing information from a confirmed failure of a condition.
+Layer 3 — Citizen Experience
+Citizens can explore scheme information and use the eligibility/explanation experience to understand relevant conditions. Gemini supports natural-language explanations, while the backend’s eligibility logic remains responsible for the rule-based result. Users should verify important details through the official source and application links shown by the platform.
+ 
+Figure 3.1: Proposed end-to-end workflow of SAARTHI
+Proposed system advantages
+•	Source traceability for extracted and published facts.
+•	Human verification before scheme information becomes public.
+•	Consistent eligibility outcomes from explicit rules.
+•	Version control for changes to schemes and eligibility criteria.
+•	Clear explanations that connect results to individual conditions.
+•	Separation of document understanding from final rule evaluation.
+Scope and limitations
+The current scope is a working prototype, not a nationwide production service. PDF ingestion, scheme discovery, AI-assisted explanations, deterministic eligibility logic, reviewer/admin workflows and role-based API authorization are part of the application. The team has manually tested PDF ingestion and the RBAC/API authorization flows. The report does not claim measured extraction accuracy, comprehensive OCR performance, production-scale concurrency, a complete synchronization process for all government portals, or formal validation of every scheme rule. File-backed JSON storage is suitable for a prototype but may need replacement by a transactional database for multi-user production workloads.
+ 
+CHAPTER 4 — SOFTWARE REQUIREMENT ANALYSIS
+4.1 Functional Requirements
+ID	Functional requirement
+FR-01	The system shall provide a citizen-facing interface to discover scheme information.
+FR-02	The system shall accept PDF documents through the organization-side ingestion workflow.
+FR-03	The system shall use Gemini to assist with extraction and explanations where configured.
+FR-04	The system shall provide scheme information for human inspection/review.
+FR-05	The system shall maintain scheme records and related audit/version information in its current JSON-backed persistence.
+FR-06	The system shall evaluate eligibility using explicit application criteria.
+FR-07	The system shall distinguish eligible, ineligible and needs-information outcomes.
+FR-08	The system shall provide explanations and relevant scheme information to citizens.
+FR-09	The system shall enforce roles and permissions on protected backend API operations.
+FR-10	The system shall keep Gemini credentials server-side rather than exposing them to the browser.
+FR-11	The system should preserve traceability for important review and scheme changes.
+
+4.1(a) Use-Case Diagram with Proper Factoring
+ 
+Figure 4.1: High-level use-case diagram (conceptual)
+Actors are Citizen, Reviewer and Administrator. Citizens discover schemes, provide relevant profile information and view eligibility guidance. Reviewers inspect and manage extracted scheme information. Administrators have privileged management capabilities. Protected operations are authorized on the backend; the frontend’s role-specific navigation is not treated as a security boundary.
+4.1(b) Use-Case Descriptions
+Use case	Actor	Precondition	Main flow	Postcondition
+UC-01: Ingest document	Administrator / authorized reviewer	User is authenticated and authorized; source document is available	Upload PDF; backend processes the document and creates reviewable scheme information	Ingestion result is available for inspection or an error is returned
+UC-02: Review scheme information	Reviewer / administrator	Scheme information is available	Inspect extracted fields, correct information as supported, and use the review workflow	Review action is reflected in the application records
+UC-03: Manage scheme information	Administrator / authorized role	User has the required permission	Use the protected scheme-management workflow	Changes are accepted only when authorized
+UC-04: Check eligibility	Citizen	Scheme information is available	Provide relevant profile attributes; run deterministic evaluation; view result and explanation	Result indicates eligible, ineligible or needs information
+UC-05: Inspect history/audit	Authorized administrator/reviewer	Relevant record exists and role permits access	Open available audit/version-related information	Relevant history is shown according to permissions
+
+4.2 Non-Functional Requirements
+Requirement	Description / acceptance direction
+Accuracy	Extracted fields should be checked against the source; critical facts require human approval.
+Explainability	Eligibility outcomes should include the rules evaluated and reasons for each result.
+Security	Use authentication, backend authorization, secret management and least-privilege access.
+Privacy	Collect only necessary profile data and define retention and deletion rules.
+Reliability	Return clear errors for invalid files, extraction failures and unavailable external services.
+Maintainability	Separate ingestion, extraction, review, eligibility and explanation modules.
+Performance	Long-running OCR/LLM work should not block requests indefinitely; measure latency under representative inputs.
+Usability	Forms should be clear, accessible and responsive on mobile and desktop.
+Auditability	Record source, version, reviewer, timestamps and rule version used for decisions.
+
+4.3 Major Modules and Their Functionalities
+Module	Responsibilities
+Scheme discovery UI	Allows citizens to explore available scheme information.
+Document ingestion	Accepts a scheme PDF and sends it through the backend processing workflow.
+Gemini integration	Uses @google/genai server-side for AI-assisted extraction and explanation, with timeout/fallback handling.
+Review and scheme management	Allows authorized organization users to inspect and manage scheme information.
+File-backed persistence	Stores scheme data and related document, audit and version records in JSON files.
+Eligibility engine	Evaluates explicit criteria and returns Eligible, Ineligible or Needs Information.
+Explanation layer	Presents a natural-language explanation without making the language model the sole eligibility decision-maker.
+RBAC/API authorization	Enforces protected operations on the backend; team reports manual checks of authorization flows.
+Authentication and audit	Enforce roles and record important actions.
+
+ 
+CHAPTER 5 — SYSTEM ANALYSIS & DESIGN
+5.1 Project Folder Structure
+SAARTHI follows a modular full-stack architecture that separates frontend components, backend services, API handling, authentication, AI integration, eligibility evaluation, and persistent application data. The frontend is implemented using React and TypeScript, while the backend uses Node.js, Express, and TypeScript. Application records are maintained through file-based JSON persistence.
+Figure 5.1: Project Folder Structure of SAARTHI
+SAARTHI/
+├── .data/
+│   ├── audit_events.json
+│   ├── documents.json
+│   ├── schemes.json
+│   ├── users.json
+│   └── uploads/
+│
+├── server/
+│   ├── api.ts
+│   ├── auth.ts
+│   ├── geminiService.ts
+│   ├── rulesEngine.ts
+│   ├── storage.ts
+│   ├── types.ts
+│   └── tests/
+│       └── security_rbac.test.ts
+│
+├── src/
+│   ├── assets/
+│   ├── components/
+│   │   ├── AdminDashboard.tsx
+│   │   ├── AuditLogView.tsx
+│   │   ├── AuthModal.tsx
+│   │   ├── CitizenPortal.tsx
+│   │   ├── DocumentReviewStudio.tsx
+│   │   ├── EligibilityResultsView.tsx
+│   │   ├── Footer.tsx
+│   │   ├── Header.tsx
+│   │   ├── ProfileWizardModal.tsx
+│   │   ├── RoleBanner.tsx
+│   │   ├── SchemeChatModal.tsx
+│   │   └── SchemeDetailModal.tsx
+│   ├── services/
+│   │   └── apiClient.ts
+│   ├── App.tsx
+│   ├── index.css
+│   ├── main.tsx
+│   └── types.ts
+│
+├── .env.example
+├── .gitignore
+├── index.html
+├── metadata.json
+├── package.json
+├── README.md
+├── server.ts
+├── tsconfig.json
+└── vite.config.ts
+The .data/ directory stores scheme records, uploaded-document metadata, user records, audit events, and uploaded PDF files. The server/ directory contains the REST API, authentication and role-based authorization, Gemini integration, eligibility rules engine, data persistence layer, backend types, and RBAC security tests. The src/ directory contains the user interface, reusable components, frontend API client, and shared TypeScript definitions. The root configuration files support application startup, development, dependency management, and build configuration.
+5.2 Sequence Diagram
+The sequence diagram represents the interaction between the user interface, Express API, authentication middleware, application services, persistence layer, and Gemini service where AI processing is required.
+For a citizen eligibility request, the user provides profile information through the frontend. The request is sent to the backend, which retrieves the relevant scheme information and invokes the deterministic eligibility rules engine. The result is returned to the frontend for presentation. For protected administrative operations, authentication and role-based authorization are checked before the requested operation is performed.
+Figure 5.2: Sequence Diagram for Eligibility Evaluation
+Citizen       Frontend       Express API      Rules Engine      JSON Storage
+   |              |               |                |                 |
+   | Enter profile|               |                |                 |
+   |------------->|               |                |                 |
+   |              | Eligibility   |                |                 |
+   |              | request       |                |                 |
+   |              |-------------->|                |                 |
+   |              |               | Load schemes   |                 |
+   |              |               |--------------------------------->|
+   |              |               | Scheme records |                 |
+   |              |               |<---------------------------------|
+   |              |               | Evaluate rules |                 |
+   |              |               |--------------->|                 |
+   |              |               | Result         |                 |
+   |              |               |<---------------|                 |
+   |              | Result        |                |                 |
+   |              |<--------------|                |                 |
+   | View result  |               |                |                 |
+   |<-------------|               |                |                 |
+5.3 Activity Diagram
+The document-ingestion activity diagram describes the workflow used to process government scheme PDFs. An authorized administrator or reviewer uploads a document, after which the backend validates and processes the input. The Gemini integration assists in extracting structured scheme information. The extracted information is then made available for review before it is used in the approved scheme workflow.
+Figure 5.3: Activity Diagram for Document Ingestion
+          Start
+            |
+            v
+   Authorized user uploads PDF
+            |
+            v
+      Validate the file
+            |
+            v
+    Is the file valid?
+       /          \
+     No            Yes
+     |              |
+     v              v
+ Show error    Process document
+     |              |
+     |              v
+     |       Gemini-assisted
+     |       information extraction
+     |              |
+     |              v
+     |       Review extracted fields
+     |              |
+     |              v
+     |       Approve or correct data
+     |              |
+     |              v
+     |       Save scheme records
+     |              |
+     v              v
+      End <----- Display status
+5.4 Data Flow Diagrams (DFDs)
+5.4.1 Level 0 — Context Diagram
+At Level 0, SAARTHI is represented as a single system interacting with its external users and AI service.
+•	Citizen: Provides profile information and receives scheme details, eligibility results, and explanations.
+•	Administrator/Reviewer: Uploads scheme documents, reviews extracted information, and performs authorized management operations.
+•	Gemini service: Processes supported AI-assisted extraction and explanation requests initiated by the backend.
+The system uses scheme and document records to support discovery and eligibility evaluation. Protected administrative operations pass through server-side authentication and authorization.
+5.4.2 Level 1 — Process Decomposition
+The system's main data-processing activities are:
+1.	Document ingestion: Receives and validates uploaded scheme PDFs and records document metadata.
+2.	AI-assisted extraction: Uses the Gemini integration to help extract structured information from document content.
+3.	Review and scheme management: Allows authorized users to inspect extracted information and manage scheme records.
+4.	Eligibility evaluation: Compares user profile attributes against explicit eligibility criteria using the rules engine.
+5.	Result explanation: Presents eligibility outcomes and relevant scheme information to the citizen.
+The .data/ directory provides file-based persistence for schemes, documents, users, audit events, and uploaded PDFs. The server/storage.ts module manages JSON persistence, while server/api.ts exposes the backend API.
+5.5 Database Design and E-R Diagram
+SAARTHI uses JSON files for persistence rather than a relational database. The principal records include scheme information, uploaded-document metadata, user and role information, and audit events. These records are managed through the backend storage layer.
+The conceptual entity relationships are as follows:
+•	Scheme and Scheme History: Scheme information may have associated history or version-related records where maintained.
+•	Document and Ingestion: Uploaded documents are associated with their metadata and processing information.
+•	User and Audit Event: Administrative actions can be associated with the user who performed them and the corresponding audit event.
+•	Scheme and Eligibility Evaluation: A scheme's eligibility criteria are used to evaluate a citizen's supplied profile.
+•	User and Role: User role information determines access to protected administrative operations.
+Figure 5.4: Conceptual Entity–Relationship Diagram
+The diagram represents logical relationships within the application. It should not be interpreted as a physical relational database schema, because the current implementation stores application records in JSON files.
+.
+ CHAPTER 6 — IMPLEMENTATION / CORE MODULE
+This chapter describes the current SAARTHI prototype. The frontend is built with React 19, TypeScript, Tailwind CSS v4 and Lucide icons. The backend uses Node.js, Express and TypeScript. Gemini is called server-side through the @google/genai SDK. Application records are persisted in JSON files under the project data directory, including scheme data and related document, audit and version information. The implementation uses a file-backed store rather than the PostgreSQL/Supabase database proposed in the earliest draft.
+6.1 Logical Records and Persistence Model
+Record group	Example information	Current storage	Purpose
+Schemes	Scheme identity and structured scheme fields	JSON file(s)	Provide scheme data to the application.
+Documents	Uploaded/source document metadata and processing information	JSON/file-backed records as implemented	Support ingestion and review.
+Audit history	Relevant administrative/review events	Audit-related JSON records	Support traceability.
+Version history	Scheme changes or version-related records	Version-related JSON records	Help preserve change history.
+Roles/authorization	Identity and role information required by the application	Implementation-specific; verify current repository	Authorize protected API operations.
+Eligibility results	Outcome and explanation data as applicable	Implementation-specific; verify current repository	Return the eligibility result to the client.
+
+The current persistence model is file-backed JSON, not a relational schema. The following table summarizes the logical records and their purpose; exact JSON keys may change with the implementation and should be checked against the current repository before submission.
+6.2 Used Algorithms / Approaches for Projects
+PDF text extraction and OCR fallback
+The document-ingestion flow accepts PDF input and extracts information for subsequent review. The team has successfully ingested an official PM-KISAN operational-guidelines PDF. This confirms that the tested document can pass through the current ingestion path; it does not establish that every scanned PDF, table, footnote or poor-quality document is handled correctly. OCR-specific behavior should be reported only after a scanned-PDF test is performed and documented.
+Schema-constrained LLM extraction
+Gemini is used for AI-assisted processing of scheme-document content and explanations. The backend calls the model through the server-side @google/genai SDK, with model selection and fallback handling maintained in the Gemini service. The model’s output must be treated as a proposed extraction or explanation rather than an authoritative source. Reviewers should compare critical fields such as eligibility conditions, benefit amounts and exclusions against the official document before publication.
+Deterministic eligibility evaluation
+The eligibility flow uses explicit application logic rather than delegating the final decision entirely to the language model. The result distinguishes Eligible, Ineligible and Needs Information, allowing missing profile data to be surfaced instead of forcing an unsupported yes/no conclusion. Accuracy still depends on whether the encoded conditions accurately reflect the official scheme rules; each supported scheme should be checked against its current source.
+Versioning and provenance
+The application maintains audit/version-related records alongside scheme data so changes and review actions can be traced. Because persistence is file-backed JSON, the current approach is simpler than a relational versioning system and should not be described as providing database transactions or production-grade concurrent-write guarantees.
+6.3 Implementation of Modules / Algorithms
+The main implemented modules and responsibilities are summarized below:
+1.	React/TypeScript frontend for citizen scheme discovery and organization-side workflows.
+2.	Express/TypeScript API layer for scheme operations, document ingestion, eligibility/explanation requests and administrative actions.
+3.	Server-side Gemini integration through @google/genai for AI-assisted extraction and explanations, with timeout/fallback handling in the Gemini service.
+4.	PDF ingestion that accepts an official document and processes it into reviewable scheme information.
+5.	Review and management workflows for checking scheme information before it is treated as approved content.
+6.	File-backed JSON persistence for schemes and related document, audit and version records.
+7.	Deterministic eligibility evaluation that returns Eligible, Ineligible or Needs Information based on explicit criteria.
+8.	Role-based API authorization for protected operations; the project team reports that these flows have been manually tested.
+9.	Prototype-level implementation: deployment hardening, broad automated test coverage and concurrency guarantees should not be claimed without separate evidence.
+Proposed API surface
+API area and authorization	Purpose / access expectation
+Scheme discovery and details	Return scheme information available to citizens according to application rules.
+Document ingestion	Accept and process scheme documents; require an authorized organization role.
+Scheme management	Create or update scheme records only after server-side permission checks.
+Review/approval workflow	Review and manage extracted scheme information with reviewer/admin permissions.
+Eligibility evaluation	Evaluate submitted profile attributes; validate input and return only permitted information.
+AI explanation/chat	Explain scheme or eligibility information while enforcing scheme visibility and access rules.
+Audit/version history	Restrict traceability records to authorized roles.
+Demo/reset operations	If enabled, restrict demo reset to explicitly authorized administrative access.
+
+The API is organized around scheme management, document ingestion, eligibility/explanation, reviewer/admin operations and audit/version-related functionality. Exact route paths and request/response schemas should be copied from the current Express router or API documentation when preparing a code appendix; this report intentionally avoids inventing route names.
+ 
+CHAPTER 7 — RESULTS / OUTPUTS & TESTING
+7.1 All User Interfaces and Output Screens
+The application has been implemented and key flows have been exercised by the project team. Insert current screenshots from the running application in this section before submission; no screenshot files were available in the source report at the time of this revision.
+•	Screen 1: Citizen-facing scheme discovery and scheme details.
+•	Screen 2: Administrator/reviewer document ingestion and extracted scheme information.
+•	Screen 3: Scheme review/management and available audit or version history.
+•	Screen 4: Citizen eligibility form and profile inputs.
+•	Screen 5: Eligibility outcome and AI-assisted explanation.
+7.2 Layouts of Web Pages and Screens
+The application contains citizen-facing and organization-facing workflows. In the final submitted copy, use screenshots of the actual UI rather than conceptual mockups. Captions should identify the role and action shown. Do not include API keys, tokens, personal profile information or other secrets in screenshots. The citizen interface provides guidance; it should not imply that SAARTHI itself grants a government benefit.
+7.3 Design and Test Steps / Criteria
+Test ID	Scenario	Expected result / criterion	Status
+T-01	Upload official PM-KISAN operational-guidelines PDF	Document passes through ingestion workflow and produces information for inspection	Manual test reported successful by project team
+T-02	Upload a scanned PDF	OCR/extraction behavior is correct or a clear error is shown	Not verified in this report
+T-03	Upload invalid file type or malformed document	Request is rejected safely with a clear error	Not verified in this report
+T-04	Gemini returns malformed or incomplete output	Invalid output is handled safely and not silently treated as verified fact	Not verified in this report
+T-05	Extracted critical field differs from official source	Reviewer can detect/correct it before publication	Not verified in this report
+T-06	Unauthorized user attempts protected scheme-management operation	Backend denies the operation	RBAC/API authorization manually tested; specific route-by-route evidence not recorded here
+T-07	Citizen profile satisfies all required criteria	Eligibility result is consistent with the encoded rules	Not verified in this report
+T-08	Citizen profile fails a mandatory criterion	Result identifies the failed condition accurately	Not verified in this report
+T-09	Required profile attribute is missing	Result indicates Needs Information where appropriate	Not verified in this report
+T-10	Scheme record is updated	Relevant history/version behavior remains traceable	Not verified in this report
+T-11	Client forges or changes a role header/claim	Backend does not grant privileges based on client-controlled role data	Team reports RBAC/API authorization tests passed; exact test cases not included in this report
+T-12	Gemini service times out or becomes unavailable	Application handles failure and provides a controlled response	Fallback handling is implemented; systematic failure-path test not documented here
+
+7.4 Testing Process
+The project team reports manually testing the PDF-ingestion workflow with an official PM-KISAN operational-guidelines document and manually testing role-based access control and API authorization. These are manual functional checks, not a complete automated test suite. Additional testing should cover malformed or unsupported PDFs, scanned documents, Gemini timeout and malformed-output paths, invalid profile data, eligibility edge cases, unauthorized requests for each protected route, persistence behavior and approval/version workflows.
+No quantified extraction precision/recall, OCR character error rate, API latency benchmark, availability measurement or broad eligibility-accuracy score is reported here because no reproducible measurement dataset and results were supplied. The successful PDF-ingestion test and the team’s RBAC/API authorization checks are qualitative observations only. If metrics are added, document the test dataset, procedure, sample size and observed results.
+ 
+CHAPTER 8 — CONCLUSIONS / RECOMMENDATIONS
+SAARTHI is a working prototype of an AI-assisted government scheme knowledge platform. It combines a citizen-facing scheme discovery experience, document ingestion, Gemini-assisted processing and explanations, a deterministic eligibility flow, administrative/reviewer workflows and server-side role-based API authorization. The implementation uses React/TypeScript on the frontend, Express/TypeScript on the backend, the @google/genai SDK for Gemini access, and JSON files for persistence.
+The project’s main engineering decision is to separate AI assistance from explicit eligibility evaluation and to include review and access-control workflows around scheme management. The team has manually exercised PDF ingestion with an official PM-KISAN document and tested RBAC/API authorization. Remaining limitations include the need for broader correctness testing, verification of extracted fields against up-to-date official sources, evaluation of scanned-PDF/OCR behavior, stronger persistence guarantees for concurrent use, and evidence-based performance and accuracy measurements.
+Future work should prioritize a documented test suite, screenshots of actual application flows, verification of more official scheme documents, edge-case tests for eligibility logic, and a careful review of audit/version and approval behavior. If SAARTHI is extended beyond a demonstration, the team should assess migration from file-backed JSON to a transactional database, production deployment controls, logging/monitoring, data retention and privacy, and a reproducible evaluation of extraction and eligibility accuracy. The current prototype should not be described as a production-ready government service.
+Recommendations
+•	Validate critical extracted facts against the official source document before approval or publication.
+•	Expand the scheme set gradually and retain the source URL, document date and relevant source evidence.
+•	Test both digital and scanned PDFs before making claims about OCR coverage.
+•	Keep human review for important fields and clearly distinguish extracted proposals from approved scheme content.
+•	Add repeatable eligibility test cases for satisfied, failed and missing criteria.
+•	Retain server-side authorization and avoid exposing API keys or sensitive profile data in the frontend.
+•	Add real screenshots and report only test results that the team has actually observed and recorded.
+CHAPTER 9 — REFERENCES
+The following references provide official documentation for the scheme portal and principal technologies used or discussed in SAARTHI. Access dates and exact versions should be added according to the institution’s referencing requirements. Official scheme documents used during testing should also be cited individually in the relevant section or appendix.
+[1] Government of India, myScheme — National platform for government schemes. https://www.myscheme.gov.in/
+[2] Node.js, Official Documentation. https://nodejs.org/docs/latest/api/
+[3] Express.js, Official Documentation. https://expressjs.com/
+[4] React, Official Documentation. https://react.dev/
+[5] TypeScript, Official Documentation. https://www.typescriptlang.org/docs/
+[6] Tailwind CSS, Official Documentation. https://tailwindcss.com/docs
+[7] Google AI for Developers, Gemini API Documentation. https://ai.google.dev/gemini-api/docs
+[8] Google AI for Developers, Google Gen AI SDK documentation and examples. https://github.com/googleapis/js-genai
+[9] PM-KISAN, Operational Guidelines, Government of India. https://pmkisan.gov.in/Documents/RevisedPM-KISANOperationalGuidelines%28English%29.pdf
+Additional scholarly sources should be included only after the team verifies the paper metadata and confirms that the cited claims are supported by the source.
+CHAPTER 10 — APPENDICES
+12.1 Details of Software / Simulator
+Software / service	Role in current implementation	Status
+React 19 + TypeScript	Frontend application	Implemented
+Tailwind CSS v4 + Lucide icons	Frontend styling and icons	Implemented
+Node.js + Express + TypeScript	Backend API and application logic	Implemented
+@google/genai + Gemini API	Server-side AI-assisted processing and explanations	Implemented; external service availability and quota apply
+File-backed JSON persistence	Scheme and related application records	Implemented for prototype
+PDF ingestion	Ingestion of official scheme documents	Manual ingestion test reported successful
+RBAC/API authorization	Server-side protection for privileged API operations	Team reports manual tests passed
+Production deployment	Hosting and operational configuration	Not verified in this report
+The project is a browser-based web application. The frontend uses React 19, TypeScript, Tailwind CSS v4 and Lucide icons. The backend uses Node.js, Express and TypeScript. Server-side AI integration uses the @google/genai SDK with Gemini. Prototype data is persisted in JSON files under the project data directory. Keep the Gemini API key in server-side environment configuration; do not include secrets in source control or screenshots.
+12.2 Steps to Execute / Run / Implement the Project
+Use the actual project README and package scripts as the source of truth for execution commands. At a high level, the setup requires a supported Node.js version, project dependencies, server-side Gemini configuration and the frontend/backend development commands defined in the repository. Do not use the old Python/FastAPI/PostgreSQL instructions from the initial proposal; those are not the current implementation stack.
+10.	Install a supported Node.js version and a code editor/browser suitable for local development.
+11.	Install the frontend and backend dependencies using the package manager and lockfiles included in the repository.
+12.	Configure the Gemini API key and any other required settings using server-side environment variables. Never commit secrets.
+13.	Confirm the project’s JSON data directory exists and that the application process has the required read/write permissions.
+14.	Start the backend using the script documented in the current backend package configuration.
+15.	Start the frontend using the script documented in the current frontend package configuration.
+16.	Sign in using the supported project workflow and upload an official PDF through the administrator/reviewer ingestion interface.
+17.	Inspect extracted scheme information and follow the application’s review/approval workflow before treating it as approved content.
+18.	Run citizen scheme-discovery and eligibility flows using non-sensitive test profiles and compare results against the scheme’s official criteria.
+19.	Run available automated tests and separately record manual checks, observed failures and untested cases.
+12.3 Coding
+Project Link : https://ai.studio/apps/e97da595-8cf5-488e-9bcb-f038f7eee136
+END OF REPORT

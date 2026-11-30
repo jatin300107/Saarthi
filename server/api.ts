@@ -1,5 +1,8 @@
 import express, { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
+import fs from 'fs';
+import path from 'path';
+import jwt from 'jsonwebtoken';
 import { Storage } from './storage';
 import { RulesEngine } from './rulesEngine';
 import { GeminiService } from './geminiService';
@@ -147,6 +150,13 @@ apiRouter.post('/auth/login', (req, res) => {
       });
     }
 
+    if (!user.passwordHash || user.passwordHash.startsWith('__FIREBASE')) {
+      return res.status(401).json({
+        error: 'Invalid credentials',
+        message: 'This account uses Google Sign-In. Please continue with Google.',
+      });
+    }
+
     const isValidPassword = bcrypt.compareSync(password, user.passwordHash);
     if (!isValidPassword) {
       return res.status(401).json({
@@ -187,6 +197,156 @@ apiRouter.post('/auth/login', (req, res) => {
     });
   } catch (error: any) {
     res.status(500).json({ error: 'Login failed', message: error.message });
+  }
+});
+
+let cachedCerts: { certs: Record<string, string>; expiresAt: number } | null = null;
+let cachedFirebaseProjectId: string | null = null;
+
+function getFirebaseProjectId(): string | null {
+  if (cachedFirebaseProjectId) return cachedFirebaseProjectId;
+  try {
+    const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+    if (!fs.existsSync(configPath)) return null;
+    const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+    cachedFirebaseProjectId = typeof config.projectId === 'string' ? config.projectId : null;
+    return cachedFirebaseProjectId;
+  } catch {
+    return null;
+  }
+}
+
+async function getGoogleSecureTokenCerts(forceRefresh = false): Promise<Record<string, string>> {
+  if (!forceRefresh && cachedCerts && Date.now() < cachedCerts.expiresAt) {
+    return cachedCerts.certs;
+  }
+  const resp = await fetch(
+    'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com'
+  );
+  if (!resp.ok) {
+    throw new Error(`Failed to fetch Google SecureToken public certificates (${resp.status}).`);
+  }
+  const cacheControl = resp.headers.get('cache-control') || '';
+  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
+  const maxAgeMs = maxAgeMatch ? parseInt(maxAgeMatch[1], 10) * 1000 : 3600 * 1000;
+  const certs = (await resp.json()) as Record<string, string>;
+  cachedCerts = { certs, expiresAt: Date.now() + maxAgeMs };
+  return certs;
+}
+
+async function verifyFirebaseIdToken(idToken: string): Promise<{
+  uid: string;
+  email: string;
+  name?: string;
+}> {
+  const projectId = getFirebaseProjectId();
+  if (!projectId) {
+    throw new Error('Firebase project configuration is unavailable on server.');
+  }
+
+  const decoded = jwt.decode(idToken, { complete: true });
+  if (!decoded || typeof decoded === 'string' || !decoded.header?.kid || decoded.header.alg !== 'RS256') {
+    throw new Error('Malformed Firebase ID token header.');
+  }
+
+  let certs = await getGoogleSecureTokenCerts(false);
+  let cert = certs[decoded.header.kid];
+  if (!cert) {
+    certs = await getGoogleSecureTokenCerts(true);
+    cert = certs[decoded.header.kid];
+  }
+  if (!cert) {
+    throw new Error('Unable to match Firebase ID token key ID.');
+  }
+
+  const verified = jwt.verify(idToken, cert, {
+    algorithms: ['RS256'],
+    audience: projectId,
+    issuer: `https://securetoken.google.com/${projectId}`,
+  }) as jwt.JwtPayload;
+
+  if (!verified.sub || typeof verified.sub !== 'string' || !verified.email || typeof verified.email !== 'string') {
+    throw new Error('Firebase ID token missing required subject or verified email claim.');
+  }
+
+  if (verified.email_verified === false) {
+    throw new Error('Google email address must be verified.');
+  }
+
+  return {
+    uid: verified.sub,
+    email: verified.email.trim().toLowerCase(),
+    name: typeof verified.name === 'string' ? verified.name : undefined,
+  };
+}
+
+/**
+ * 2b. AUTHENTICATION: Firebase Google Sign-In Token Exchange
+ * Cryptographically verifies Firebase ID token signature against Google public x509 certificates.
+ */
+apiRouter.post('/auth/firebase', async (req, res) => {
+  try {
+    const { idToken } = req.body;
+    if (!idToken || typeof idToken !== 'string') {
+      return res.status(400).json({ error: 'Firebase ID token is required.' });
+    }
+
+    const verifiedUser = await verifyFirebaseIdToken(idToken);
+    const isDesignatedAdmin = verifiedUser.email === 'jatin30jan2007@gmail.com';
+
+    let user = Storage.getUserByEmail(verifiedUser.email);
+    if (!user) {
+      user = Storage.createUser({
+        name: verifiedUser.name || verifiedUser.email.split('@')[0],
+        email: verifiedUser.email,
+        passwordHash: '__FIREBASE_GOOGLE_AUTH__',
+        role: isDesignatedAdmin ? 'admin' : 'citizen',
+        designation: isDesignatedAdmin ? 'Portal Administrator' : 'Citizen Beneficiary',
+        department: isDesignatedAdmin ? 'Department of Public Services' : 'General Public',
+      });
+    } else if (isDesignatedAdmin && user.role !== 'admin') {
+      user = Storage.updateUserRole(user.id, 'admin', {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: 'admin',
+      });
+    }
+
+    const token = generateToken(user);
+
+    Storage.addAuditLog({
+      id: `AUD-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      timestamp: new Date().toISOString(),
+      actor: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+      action: 'USER_LOGGED_IN',
+      targetId: user.id,
+      targetType: 'user',
+      summary: `User signed in via Google Auth: ${user.name} (${user.role}).`,
+    });
+
+    res.json({
+      token,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        designation: user.designation,
+        department: user.department,
+      },
+      message: 'Google authentication successful.',
+    });
+  } catch (error: any) {
+    res.status(401).json({
+      error: 'Firebase authentication failed',
+      message: error.message || 'Invalid Firebase ID token.',
+    });
   }
 });
 

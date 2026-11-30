@@ -12,6 +12,15 @@ import {
   UserRecord,
   UserRole,
 } from './types';
+import {
+  persistSchemeToFirestore,
+  deleteSchemeFromFirestore,
+  persistUserToFirestore,
+  persistDocumentToFirestore,
+  persistAuditLogToFirestore,
+  persistVersionToFirestore,
+  fetchAllFromFirestore,
+} from './firebaseDb';
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
 const SCHEMES_FILE = path.join(DATA_DIR, 'schemes.json');
@@ -32,6 +41,7 @@ export class Storage {
   private static versions: Record<string, SchemeVersion[]> = {};
   private static users: UserRecord[] = [];
   private static initialized = false;
+  private static firestoreSynced = false;
 
   public static initialize(): void {
     if (this.initialized) return;
@@ -96,6 +106,73 @@ export class Storage {
     }
 
     this.initialized = true;
+    if (!this.firestoreSynced) {
+      this.syncFromFirestore();
+    }
+  }
+
+  public static async syncFromFirestore(): Promise<void> {
+    if (this.firestoreSynced) return;
+    try {
+      const data = await fetchAllFromFirestore();
+      if (!data) return;
+
+      this.firestoreSynced = true;
+
+      if (data.schemes && data.schemes.length > 0) {
+        const schemeMap = new Map<string, Scheme>();
+        for (const localScheme of this.schemes) {
+          schemeMap.set(localScheme.id, localScheme);
+        }
+        for (const remoteScheme of data.schemes) {
+          const existing = schemeMap.get(remoteScheme.id);
+          if (!existing || (remoteScheme.version || 0) >= (existing.version || 0)) {
+            schemeMap.set(remoteScheme.id, remoteScheme);
+          }
+        }
+        this.schemes = Array.from(schemeMap.values());
+      }
+
+      if (data.users && data.users.length > 0) {
+        const userMap = new Map<string, UserRecord>();
+        for (const localUser of this.users) {
+          userMap.set(localUser.id, localUser);
+        }
+        for (const remoteUser of data.users) {
+          userMap.set(remoteUser.id, remoteUser);
+        }
+        this.users = Array.from(userMap.values());
+      }
+
+      if (data.documents && data.documents.length > 0) {
+        const docMap = new Map<string, IngestedDocument>();
+        for (const localDoc of this.documents) {
+          docMap.set(localDoc.id, localDoc);
+        }
+        for (const remoteDoc of data.documents) {
+          docMap.set(remoteDoc.id, remoteDoc);
+        }
+        this.documents = Array.from(docMap.values());
+      }
+
+      if (data.auditLogs && data.auditLogs.length > 0) {
+        const auditMap = new Map<string, AuditEvent>();
+        for (const localAudit of this.auditLogs) {
+          auditMap.set(localAudit.id, localAudit);
+        }
+        for (const remoteAudit of data.auditLogs) {
+          auditMap.set(remoteAudit.id, remoteAudit);
+        }
+        this.auditLogs = Array.from(auditMap.values()).sort(
+          (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+        );
+      }
+
+      this.persist();
+      console.log('Successfully synchronized storage with Firestore database.');
+    } catch (err) {
+      console.warn('Notice: Firestore initial synchronization deferred or offline:', err);
+    }
   }
 
   public static seedUsers(): void {
@@ -191,6 +268,7 @@ export class Storage {
 
     this.users.push(newUser);
     this.persist();
+    persistUserToFirestore(newUser);
     return newUser;
   }
 
@@ -217,6 +295,7 @@ export class Storage {
     });
 
     this.persist();
+    persistUserToFirestore(user);
     return user;
   }
 
@@ -306,6 +385,10 @@ export class Storage {
     });
 
     this.persist();
+    persistSchemeToFirestore(newScheme);
+    if (this.versions[id] && this.versions[id][0]) {
+      persistVersionToFirestore(id, this.versions[id][0]);
+    }
     return newScheme;
   }
 
@@ -337,7 +420,7 @@ export class Storage {
       this.versions[id] = [];
     }
 
-    this.versions[id].push({
+    const versionRecord = {
       version: newVersionNum,
       updatedAt: updated.updatedAt,
       updatedBy: `${actor.name} (${actor.role})`,
@@ -350,7 +433,9 @@ export class Storage {
         status: updated.status,
         rulesCount: updated.rules.length,
       },
-    });
+    };
+
+    this.versions[id].push(versionRecord);
 
     this.addAuditLog({
       id: `AUD-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -364,6 +449,8 @@ export class Storage {
     });
 
     this.persist();
+    persistSchemeToFirestore(updated);
+    persistVersionToFirestore(id, versionRecord);
     return updated;
   }
 
@@ -390,7 +477,7 @@ export class Storage {
     this.schemes[index] = approved;
 
     if (!this.versions[id]) this.versions[id] = [];
-    this.versions[id].push({
+    const versionRecord = {
       version: newVersionNum,
       updatedAt: approved.updatedAt,
       updatedBy: `${actor.name} (${actor.role})`,
@@ -400,10 +487,12 @@ export class Storage {
         level: approved.level,
         state: approved.state,
         sector: approved.sector,
-        status: 'approved',
+        status: 'approved' as const,
         rulesCount: approved.rules.length,
       },
-    });
+    };
+
+    this.versions[id].push(versionRecord);
 
     this.addAuditLog({
       id: `AUD-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -417,6 +506,8 @@ export class Storage {
     });
 
     this.persist();
+    persistSchemeToFirestore(approved);
+    persistVersionToFirestore(id, versionRecord);
     return approved;
   }
 
@@ -441,7 +532,7 @@ export class Storage {
     this.schemes[index] = rejected;
 
     if (!this.versions[id]) this.versions[id] = [];
-    this.versions[id].push({
+    const versionRecord = {
       version: newVersionNum,
       updatedAt: rejected.updatedAt,
       updatedBy: `${actor.name} (${actor.role})`,
@@ -451,10 +542,12 @@ export class Storage {
         level: rejected.level,
         state: rejected.state,
         sector: rejected.sector,
-        status: 'rejected',
+        status: 'rejected' as const,
         rulesCount: rejected.rules.length,
       },
-    });
+    };
+
+    this.versions[id].push(versionRecord);
 
     this.addAuditLog({
       id: `AUD-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -468,7 +561,20 @@ export class Storage {
     });
 
     this.persist();
+    persistSchemeToFirestore(rejected);
+    persistVersionToFirestore(id, versionRecord);
     return rejected;
+  }
+
+  public static deleteScheme(id: string): boolean {
+    this.initialize();
+    const index = this.schemes.findIndex((s) => s.id === id);
+    if (index === -1) return false;
+    this.schemes.splice(index, 1);
+    delete this.versions[id];
+    this.persist();
+    deleteSchemeFromFirestore(id);
+    return true;
   }
 
   public static addDocument(doc: IngestedDocument, actor: AuthUser): IngestedDocument {
@@ -487,6 +593,7 @@ export class Storage {
     });
 
     this.persist();
+    persistDocumentToFirestore(doc);
     return doc;
   }
 
@@ -506,6 +613,7 @@ export class Storage {
     if (doc) {
       Object.assign(doc, updates);
       this.persist();
+      persistDocumentToFirestore(doc);
     }
     return doc;
   }
@@ -522,6 +630,7 @@ export class Storage {
       this.auditLogs = this.auditLogs.slice(0, 500);
     }
     this.persist();
+    persistAuditLogToFirestore(event);
   }
 
   public static getVersions(schemeId: string): SchemeVersion[] {
@@ -1183,5 +1292,17 @@ export class Storage {
     ];
 
     this.persist();
+    for (const scheme of this.schemes) {
+      persistSchemeToFirestore(scheme);
+    }
+    for (const user of this.users) {
+      persistUserToFirestore(user);
+    }
+    for (const doc of this.documents) {
+      persistDocumentToFirestore(doc);
+    }
+    for (const audit of this.auditLogs) {
+      persistAuditLogToFirestore(audit);
+    }
   }
 }

@@ -24,6 +24,12 @@ import { SchemeChatModal } from './components/SchemeChatModal';
 import { AuthModal } from './components/AuthModal';
 import { Footer } from './components/Footer';
 import { ShieldAlert, LogIn, Lock } from 'lucide-react';
+import { testConnection } from './firebase';
+import {
+  signOutFirebase,
+  syncDocumentToFirestoreClient,
+  syncSchemeToFirestoreClient,
+} from './services/firestoreSync';
 
 export default function App() {
   // Authentication state
@@ -82,8 +88,10 @@ export default function App() {
   const currentRole: UserRole = currentUser?.role || 'citizen';
   const isOfficerOrAdmin = currentRole === 'reviewer' || currentRole === 'admin';
 
-  // Check existing session on boot
+  // Check existing session and validate Firestore connection on boot
   useEffect(() => {
+    testConnection();
+
     const initializeAuth = async () => {
       const token = ApiClient.getAuthToken();
       if (!token) return;
@@ -150,6 +158,7 @@ export default function App() {
 
   const handleLogout = async () => {
     await ApiClient.logout();
+    await signOutFirebase().catch(() => {});
     setCurrentUser(null);
     if (activeView === 'admin' || activeView === 'review' || activeView === 'audit') {
       setActiveView('citizen');
@@ -220,6 +229,7 @@ export default function App() {
     setLoading(true);
     try {
       const res = await ApiClient.approveScheme(schemeId);
+      syncSchemeToFirestoreClient(res.scheme).catch(() => {});
       showToast(res.message, 'success');
       await loadSchemes();
       await loadAuditLogs();
@@ -235,6 +245,7 @@ export default function App() {
     setLoading(true);
     try {
       const res = await ApiClient.rejectScheme(schemeId, reason);
+      syncSchemeToFirestoreClient(res.scheme).catch(() => {});
       showToast(res.message, 'info');
       await loadSchemes();
       await loadAuditLogs();
@@ -254,6 +265,7 @@ export default function App() {
     setLoading(true);
     try {
       const res = await ApiClient.updateScheme(schemeId, updates, changeSummary);
+      syncSchemeToFirestoreClient(res.scheme).catch(() => {});
       showToast(`Version ${res.scheme.version} recorded successfully!`, 'success');
       await loadSchemes();
       await loadAuditLogs();
@@ -275,6 +287,8 @@ export default function App() {
     setLoading(true);
     try {
       const res = await ApiClient.uploadDocument(data);
+      syncDocumentToFirestoreClient(res.document).catch(() => {});
+      syncSchemeToFirestoreClient(res.schemeDraft).catch(() => {});
       showToast(res.message, 'success');
       await loadSchemes();
       await loadDocuments();

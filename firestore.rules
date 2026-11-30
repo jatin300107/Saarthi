@@ -1,0 +1,110 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny all access
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'jatin30jan2007@gmail.com' ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
+    }
+
+    function isReviewer() {
+      return isSignedIn() && (
+        isAdmin() ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'reviewer')
+      );
+    }
+
+    // Government Schemes
+    match /schemes/{schemeId} {
+      allow get: if isValidId(schemeId) && (
+        resource.data.status == 'approved' ||
+        isReviewer()
+      );
+
+      allow list: if (
+        resource.data.status == 'approved' ||
+        isReviewer()
+      );
+
+      allow create: if isValidId(schemeId) && isReviewer() &&
+        incoming().keys().hasAll(['id', 'code', 'title', 'sector', 'level', 'state', 'status', 'version']) &&
+        incoming().title is string && incoming().title.size() <= 256 &&
+        incoming().code is string && incoming().code.size() <= 64;
+
+      allow update: if isValidId(schemeId) && isReviewer() &&
+        incoming().id == existing().id &&
+        incoming().title is string && incoming().title.size() <= 256;
+
+      allow delete: if isValidId(schemeId) && isAdmin();
+
+      // Scheme Version History
+      match /versions/{versionId} {
+        allow read: if isValidId(versionId) && isReviewer();
+        allow write: if isValidId(versionId) && isReviewer();
+      }
+    }
+
+    // Regulatory & Ingested Documents
+    match /documents/{documentId} {
+      allow read: if isValidId(documentId) && isReviewer();
+      allow write: if isValidId(documentId) && isReviewer();
+    }
+
+    // Immutable Audit Logs
+    match /audit_logs/{auditId} {
+      allow read: if isValidId(auditId) && isReviewer();
+      allow create: if isValidId(auditId) && isReviewer() &&
+        incoming().keys().hasAll(['id', 'timestamp', 'targetId', 'targetType', 'summary']);
+      allow update, delete: if false; // Audit logs are immutable
+    }
+
+    // Users and RBAC
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      
+      // Citizens can self-register but cannot self-assign privileged reviewer or admin roles
+      allow create: if isValidId(userId) && isOwner(userId) && (
+        (incoming().role == 'citizen') || isAdmin()
+      );
+
+      // Users can update their own non-privileged info; only admins can alter role
+      allow update: if isValidId(userId) && (
+        isAdmin() ||
+        (isOwner(userId) && incoming().role == existing().role)
+      );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+  }
+}

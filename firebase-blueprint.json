@@ -1,0 +1,235 @@
+{
+  "entities": {
+    "Scheme": {
+      "title": "Scheme",
+      "description": "Government scheme entity with eligibility criteria and verification status",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the scheme"
+        },
+        "code": {
+          "type": "string",
+          "description": "Short code or acronym of the scheme",
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "description": "Official title of the scheme",
+          "maxLength": 256
+        },
+        "shortDescription": {
+          "type": "string",
+          "description": "Brief description of the scheme",
+          "maxLength": 1000
+        },
+        "detailedOverview": {
+          "type": "string",
+          "description": "Detailed overview and background of the scheme"
+        },
+        "sector": {
+          "type": "string",
+          "description": "Socio-economic sector",
+          "enum": ["Agriculture", "Education", "Healthcare", "MSME", "Social Welfare"]
+        },
+        "level": {
+          "type": "string",
+          "description": "Jurisdiction level",
+          "enum": ["Central", "State"]
+        },
+        "state": {
+          "type": "string",
+          "description": "Applicable state or All India"
+        },
+        "ministry": {
+          "type": "string",
+          "description": "Nodal ministry or department"
+        },
+        "status": {
+          "type": "string",
+          "description": "Lifecycle and review status",
+          "enum": ["draft", "under_review", "approved", "rejected"]
+        },
+        "isDemo": {
+          "type": "boolean",
+          "description": "Indicates whether this is a demo/seed scheme"
+        },
+        "version": {
+          "type": "number",
+          "description": "Incremental version number"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp of creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of last update"
+        }
+      },
+      "required": ["id", "code", "title", "sector", "level", "state", "status", "version"]
+    },
+    "IngestedDocument": {
+      "title": "IngestedDocument",
+      "description": "Uploaded scheme guidelines, gazettes, or notifications parsed by AI",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique document ID"
+        },
+        "filename": {
+          "type": "string",
+          "description": "Original file name",
+          "maxLength": 256
+        },
+        "fileSize": {
+          "type": "number",
+          "description": "File size in bytes"
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "MIME type of document"
+        },
+        "uploadedAt": {
+          "type": "string",
+          "description": "ISO timestamp of upload"
+        },
+        "uploadedBy": {
+          "type": "string",
+          "description": "User identifier who uploaded the document"
+        },
+        "pageCount": {
+          "type": "number",
+          "description": "Number of pages"
+        },
+        "extractedText": {
+          "type": "string",
+          "description": "Extracted text content"
+        },
+        "status": {
+          "type": "string",
+          "description": "Extraction and processing status",
+          "enum": ["uploaded", "extracted", "draft_generated", "failed"]
+        }
+      },
+      "required": ["id", "filename", "uploadedAt", "uploadedBy", "status"]
+    },
+    "AuditEvent": {
+      "title": "AuditEvent",
+      "description": "Immutable security and audit trail for compliance and operations",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique audit record ID"
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "ISO timestamp of the event"
+        },
+        "targetId": {
+          "type": "string",
+          "description": "Target entity ID"
+        },
+        "targetType": {
+          "type": "string",
+          "description": "Target entity type",
+          "enum": ["scheme", "document", "citizen_query", "system", "user"]
+        },
+        "summary": {
+          "type": "string",
+          "description": "Human-readable summary of the event",
+          "maxLength": 512
+        }
+      },
+      "required": ["id", "timestamp", "targetId", "targetType", "summary"]
+    },
+    "SchemeVersion": {
+      "title": "SchemeVersion",
+      "description": "Historical snapshot of a scheme version",
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "description": "Version index"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp"
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Editor user ID or name"
+        },
+        "changeSummary": {
+          "type": "string",
+          "description": "Summary of changes made"
+        }
+      },
+      "required": ["version", "updatedAt", "updatedBy", "changeSummary"]
+    },
+    "User": {
+      "title": "User",
+      "description": "System user account with role permissions",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "User ID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address",
+          "maxLength": 256
+        },
+        "role": {
+          "type": "string",
+          "description": "Assigned user role",
+          "enum": ["citizen", "reviewer", "admin"]
+        },
+        "designation": {
+          "type": "string",
+          "description": "Job designation"
+        },
+        "department": {
+          "type": "string",
+          "description": "Department or organization"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp"
+        }
+      },
+      "required": ["id", "name", "email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/schemes/{schemeId}": {
+      "schema": "Scheme",
+      "description": "All public and internal government schemes"
+    },
+    "/schemes/{schemeId}/versions/{versionId}": {
+      "schema": "SchemeVersion",
+      "description": "Historical revision snapshots of schemes"
+    },
+    "/documents/{documentId}": {
+      "schema": "IngestedDocument",
+      "description": "Government notifications, PDFs, and gazette extracts"
+    },
+    "/audit_logs/{auditId}": {
+      "schema": "AuditEvent",
+      "description": "Immutable security and audit trail"
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles and permissions"
+    }
+  }
+}

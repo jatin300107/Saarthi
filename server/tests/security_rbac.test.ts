@@ -484,6 +484,7 @@ async function runTests() {
       process.exit(1);
     } else {
       console.log('All RBAC security assertions PASSED successfully!\n');
+      process.exit(0);
     }
   } finally {
     server.close();

@@ -50,5 +50,49 @@
     "department": "General Public",
     "createdAt": "2026-10-28T17:27:45.473Z",
     "updatedAt": "2026-10-28T17:27:45.480Z"
+  },
+  {
+    "id": "usr_1793466762730_537",
+    "name": "Malicious User",
+    "email": "attacker_1793466762646@test.org",
+    "passwordHash": "$2b$10$rMvDanbNTIDASGBWGXqDkeVNvv9KTJUFMkQGSeJ1vcORImvo0oH2a",
+    "role": "reviewer",
+    "designation": "Citizen Beneficiary",
+    "department": "General Public",
+    "createdAt": "2026-10-31T17:12:42.730Z",
+    "updatedAt": "2026-10-31T17:12:42.748Z"
+  },
+  {
+    "id": "usr_1793466792192_610",
+    "name": "Malicious User",
+    "email": "attacker_1793466792093@test.org",
+    "passwordHash": "$2b$10$gQut0pnXB97IAwFe5jzI6OXPBLBr8tIM3VM1qgR4CUqaC/RNWsUbu",
+    "role": "reviewer",
+    "designation": "Citizen Beneficiary",
+    "department": "General Public",
+    "createdAt": "2026-10-31T17:13:12.192Z",
+    "updatedAt": "2026-10-31T17:13:12.207Z"
+  },
+  {
+    "id": "usr_1793466853406_910",
+    "name": "Malicious User",
+    "email": "attacker_1793466853323@test.org",
+    "passwordHash": "$2b$10$53T1B1MEuIl/YieEkhmS/eqT.df9kdBIctrBgb4nHn62hZJZcWTnS",
+    "role": "reviewer",
+    "designation": "Citizen Beneficiary",
+    "department": "General Public",
+    "createdAt": "2026-10-31T17:14:13.406Z",
+    "updatedAt": "2026-10-31T17:14:13.415Z"
+  },
+  {
+    "id": "usr_1796063557506_260",
+    "name": "Malicious User",
+    "email": "attacker_1796063557418@test.org",
+    "passwordHash": "$2b$10$xx1aDz.AkCUIDR69jlMOf.v0vGWfT/IPc6.DrZAEnjjg/daSaf8uq",
+    "role": "reviewer",
+    "designation": "Citizen Beneficiary",
+    "department": "General Public",
+    "createdAt": "2026-11-30T18:32:37.506Z",
+    "updatedAt": "2026-11-30T18:32:37.516Z"
   }
 ]

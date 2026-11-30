@@ -87,6 +87,15 @@ export const ApiClient = {
     return res;
   },
 
+  async loginWithFirebase(idToken: string) {
+    const res = await request<{ token: string; user: AuthUser; message: string }>('/api/auth/firebase', {
+      method: 'POST',
+      body: JSON.stringify({ idToken }),
+    });
+    setAuthToken(res.token);
+    return res;
+  },
+
   async logout() {
     setAuthToken(null);
   },
